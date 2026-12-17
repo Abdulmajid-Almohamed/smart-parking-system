@@ -92,9 +92,3 @@ The Android and Arduino builds still need to be checked. The Android test folder
 The app has drive controls and a gate button, but this server does not read or forward their commands. Those controls need additional server code and the missing hardware components to work.
 
 The server also needs better disconnect handling and reconnection support. The app groups readings by message count without checking for duplicate space IDs, and its timeout parameter is unused. TCP connections have no encryption or authentication, so the prototype is intended for a local test network.
-
-## Background
-
-This was a group project at university. The code was originally uploaded to [Allawiq01/smart-parking-system](https://github.com/Allawiq01/smart-parking-system). The existing commits and author comments have been kept. The uploads were made after the project work, so the history does not show the full development process.
-
-See [CREDITS.md](CREDITS.md) for source and image details.
