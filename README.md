@@ -1,79 +1,52 @@
 # Smart Parking System
 
-A university group project connecting an Arduino sensor node, a Java TCP server and an Android app to display parking-space availability.
+A parking prototype built as a university group project. An Arduino reads sensors at four parking spaces, a Java server passes the readings on, and an Android app shows which spaces are available.
 
-**[Watch the course-project demonstration](https://youtu.be/16W3iPdV-Gw)**
+[Watch the project demo](https://youtu.be/16W3iPdV-Gw)
 
-The demonstration covers the wider course project. This repository contains the parking sensor node, relay server and Android client. Robot-car firmware and a working server-side route for car or gate commands are not included.
+The full course project also included a robot car. This repository contains the parking sensors, server and Android app. The car firmware is not included.
 
-## Features
-
-- Reads four photoresistors to detect occupied parking spaces.
-- Updates four digital indicator outputs according to sensor readings.
-- Sends one line of JSON per parking space over an Ethernet TCP connection.
-- Acknowledges sensor messages and forwards them to an Android client.
-- Displays parking availability using Kotlin, Jetpack Compose and a ViewModel.
-- Includes an experimental drive screen and a gate button; the included server does not process those commands.
-
-## Architecture
+## How it works
 
 ```text
-Four photoresistors
-        |
-Arduino + Ethernet
-        |  JSON lines; receives "ok" acknowledgements
-        v
-Java TCP server :8887
-        |  forwards sensor messages
-        v
-Android app (Kotlin / Jetpack Compose)
+Photoresistors -> Arduino + Ethernet -> Java TCP server -> Android app
 ```
 
-The server assigns roles by connection order: **the sensor node must connect first, then the Android app**. It supports one sensor connection and one phone connection per run.
-
-The Arduino sends four status messages approximately once per second, plus acknowledgement wait time. The app collects four messages before updating the displayed list.
-
-Example sensor message:
+The Arduino reads four photoresistors and compares their values against a light threshold. It updates four indicator outputs and sends each space's status as a line of JSON:
 
 ```json
 {"id": 1,"isOccupied": true}
 ```
 
-## Technologies
+The server replies with `ok` and forwards the message to the app. The app collects four readings before updating its display. The Arduino repeats this roughly once per second, plus the time spent waiting for replies.
 
-| Component | Technologies |
-| --- | --- |
-| Android client | Kotlin, Jetpack Compose, ViewModel, coroutines, Gson, TCP sockets |
-| Relay server | Java, ServerSocket, line-based TCP communication |
-| Sensor node | Arduino C++, SPI, Ethernet library, analog and digital I/O |
-| Android build | Gradle 8.11.1, Android Gradle Plugin 8.9.1, Kotlin 2.0.21 |
+The server uses connection order to tell the devices apart: **connect the Arduino first, then the app**. It accepts one sensor node and one phone.
 
-## Repository structure
+## Built with
+
+- **Android:** Kotlin, Jetpack Compose, ViewModel, coroutines and Gson
+- **Server:** Java and TCP sockets
+- **Sensors:** Arduino C++, SPI and the Ethernet library
+- **Android build:** Gradle 8.11.1, Android Gradle Plugin 8.9.1 and Kotlin 2.0.21
+
+## Project structure
 
 ```text
-android-client/                       Android Studio / Gradle project
-  app/src/main/java/.../model/         Parking model and TCP client
-  app/src/main/java/.../modelView/     Connection and parking UI state
-  app/src/main/java/.../ui/theme/      Parking and drive screens
+android-client/                 Android app
 arduino-sensor-node/
-  parking_sensor_node/                Ethernet sensor sketch
-java-server/src/                      Java relay server and entry point
-CREDITS.md                            Source history and asset provenance
+  parking_sensor_node/          Arduino sketch
+java-server/src/                TCP server
 ```
 
-## Running the project
+## Setup
 
-### Requirements
+You need a JDK supporting Java 11 for the server, Android Studio with SDK 35 and a compatible JDK, and an Android device or emulator running API 24 or later. The sensor node needs an Arduino with compatible Ethernet hardware, four photoresistors and suitable indicator wiring.
 
-- A JDK with Java 11 support or newer for the standalone server.
-- Android Studio with a JDK compatible with Android Gradle Plugin 8.9.1, and Android SDK 35.
-- An Android device or emulator running Android 7.0 / API 24 or newer.
-- An Arduino board with compatible Ethernet hardware, four photoresistors, and suitable wiring for analog inputs and indicator outputs.
-- A local network that allows both devices to reach the server on TCP port `8887`.
+Both devices must be able to reach the server on the local network.
 
-### 1. Start the Java server
+### Start the server
 
-From the repository root:
+Run these commands from the repository root:
 
 ```bash
 mkdir -p java-server/out
@@ -81,25 +54,23 @@ javac --release 11 -d java-server/out java-server/src/*.java
 java -cp java-server/out Main
 ```
 
-The server first waits for the Arduino, then for the phone. Start a fresh server process when repeating the connection sequence.
+The server listens on port `8887` and waits for the Arduino to connect.
 
-### 2. Configure and connect the sensor node
+### Connect the Arduino
 
-Open `arduino-sensor-node/parking_sensor_node/parking_sensor_node.ino` in the Arduino IDE and install the compatible Ethernet library if necessary.
+Open `arduino-sensor-node/parking_sensor_node/parking_sensor_node.ino` in the Arduino IDE. Install the Ethernet library if needed, then update:
 
-Adjust the sketch's network settings to match your local network:
+- `ip`: an available address for the Arduino on your network
+- `server`: the address of the computer running the Java server
+- `mac`: the address used by your Ethernet hardware
 
-- `ip`: an available static IP address for the Arduino.
-- `server`: the LAN IP address of the computer running the Java server.
-- `mac`: a MAC address suitable for your Ethernet device and network.
+The sketch reads inputs `A0` to `A3` and uses digital outputs `7`, `6`, `5` and `4`. Check these against the pins used by your Ethernet hardware before wiring. Adjust `lightLevel`, currently `700`, to suit the sensors and lighting.
 
-The sketch uses analog inputs `A0` through `A3` and digital outputs `7`, `6`, `5` and `4`. Check your Ethernet hardware's pin usage before wiring; some shields reserve pin 4 for an SD-card chip select. The occupancy threshold is `lightLevel = 700` and requires calibration for the actual sensors and lighting.
+Upload the sketch and check that the server reports an Arduino connection.
 
-Upload the sketch after starting the server. Confirm the sensor connection before connecting the app.
+### Run the Android app
 
-### 3. Build and connect the Android app
-
-Open `android-client/` in Android Studio, install the required SDK components and sync Gradle. Alternatively, with the JDK and Android SDK configured:
+Open `android-client/` in Android Studio and sync the Gradle project. To build from a terminal with the SDK and JDK configured:
 
 ```bash
 cd android-client
@@ -108,24 +79,22 @@ cd android-client
 
 On Windows, use `gradlew.bat :app:assembleDebug`.
 
-Install and launch the app. Enter the Java server's reachable IP address and port `8887`, then select **Connect**. The app's stored default IP is an example from the original setup and must be adjusted for your network.
+Launch the app, enter the server's IP address and port `8887`, and select **Connect**. Replace the saved IP address with the one for your own setup. Restart the server when repeating the connection sequence.
 
-## Verification
+## Testing
 
-The standalone Java server was compiled with JDK 23 using `--release 11` and `-Xlint:all`, without compiler warnings. A local TCP smoke test passed: eight sensor messages in two four-space batches were acknowledged with `ok` and forwarded unchanged to a simulated phone client.
+The Java server compiles with JDK 23 using `--release 11` and `-Xlint:all`, with no compiler warnings. A local TCP test sent eight sensor messages in two batches. All eight received an `ok` reply and reached the phone-side test client unchanged.
 
-Android and Arduino builds, device UI behavior and physical sensor behavior have not been verified in this environment. The Android test directories contain starter tests, not coverage of the parking system.
+The Android and Arduino builds still need to be checked. The Android test folders contain the original starter tests; they do not test the parking features.
 
-## Current limitations
+## What's missing
 
-- Car and gate controls send commands from the app, but the included server does not read or route phone commands. The car firmware is absent.
-- The server relies on connection order instead of a role handshake. It has no reconnection flow and does not stop its forwarding loop cleanly when the sensor disconnects.
-- TCP traffic is unencrypted and unauthenticated. This prototype is intended for a local development network.
-- The app's `connectionTimeOutMs` argument is currently unused; connection timeout behavior is not configured through that parameter.
-- Four readings are grouped by message count; the app does not validate that every group contains four distinct spot IDs.
+The app has drive controls and a gate button, but this server does not read or forward their commands. Those controls need additional server code and the missing hardware components to work.
 
-## Project background
+The server also needs better disconnect handling and reconnection support. The app groups readings by message count without checking for duplicate space IDs, and its timeout parameter is unused. TCP connections have no encryption or authentication, so the prototype is intended for a local test network.
 
-Developed collaboratively as a university course project. This portfolio copy preserves the available history from [Allawiq01/smart-parking-system](https://github.com/Allawiq01/smart-parking-system), along with existing source-code author annotations. The available commits were uploaded after the project work and do not represent the full development process or the division of individual contributions.
+## Background
 
-See [CREDITS.md](CREDITS.md) for attribution and asset notes. No new license is granted by this documentation update.
+This was a group project at university. The code was originally uploaded to [Allawiq01/smart-parking-system](https://github.com/Allawiq01/smart-parking-system). The existing commits and author comments have been kept. The uploads were made after the project work, so the history does not show the full development process.
+
+See [CREDITS.md](CREDITS.md) for source and image details.
